@@ -5,6 +5,7 @@
 ## 監測名單
 
 - 大鐵牛：https://live.douyin.com/790473595362
+- SUSU 舒克：https://live.douyin.com/205453876980
 
 ## 運作方式
 

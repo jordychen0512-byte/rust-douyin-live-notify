@@ -12,6 +12,10 @@ STREAMERS = {
         "name": "大鐵牛",
         "url": "https://live.douyin.com/790473595362",
     },
+    "susu_shuke": {
+        "name": "SUSU 舒克",
+        "url": "https://live.douyin.com/205453876980",
+    },
 }
 
 STATE_FILE = Path("state.json")
