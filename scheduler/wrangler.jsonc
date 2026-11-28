@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "rust-douyin-live-notify-scheduler",
   "main": "src/index.js",
-  "compatibility_date": "2026-11-29",
+  "compatibility_date": "2026-11-28",
   "triggers": {
     "crons": ["*/5 * * * *"]
   },
