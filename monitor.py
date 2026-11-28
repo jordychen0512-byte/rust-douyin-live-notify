@@ -16,6 +16,7 @@ STREAMERS = {
 
 STATE_FILE = Path("state.json")
 WEBHOOK_URL = os.environ.get("DISCORD_WEBHOOK_URL")
+DISCORD_ROLE_ID = os.environ.get("DISCORD_ROLE_ID")
 
 
 def load_state():
@@ -56,8 +57,12 @@ def send_discord_notification(streamer, info):
         print("未設定 DISCORD_WEBHOOK_URL")
         return False
 
+    if not DISCORD_ROLE_ID:
+        print("未設定 DISCORD_ROLE_ID")
+        return False
+
     payload = {
-        "content": f"@everyone\n\n🔴 **{streamer['name']} 開播了！**",
+        "content": f"<@&{DISCORD_ROLE_ID}>\n\n🔴 **{streamer['name']} 開播了！**",
         "embeds": [
             {
                 "title": info["title"],
@@ -67,7 +72,7 @@ def send_discord_notification(streamer, info):
                 "footer": {"text": "Rust 抖音直播通知"},
             }
         ],
-        "allowed_mentions": {"parse": ["everyone"]},
+        "allowed_mentions": {"parse": [], "roles": [DISCORD_ROLE_ID]},
     }
 
     try:
