@@ -1,6 +1,6 @@
 # Rust 抖音直播通知
 
-每 5 分鐘檢查指定的抖音直播間。只有直播狀態從「未開播」變成「直播中」時，才會在 Bad PaPa Discord 伺服器的大鐵牛頻道提及「RUST」身分組。
+每 10 分鐘檢查指定的抖音直播間。只有直播狀態從「未開播」變成「直播中」時，才會在 Bad PaPa Discord 伺服器的「rust直播通知」頻道提及「RUST」身分組。
 
 ## 監測名單
 
@@ -9,13 +9,26 @@
 
 ## 運作方式
 
-這個專案與「陌路逢生」完全分開，使用獨立的 GitHub repository、GitHub Actions 排程和 Discord webhook。
+這個專案與「陌路逢生」完全分開，使用獨立的 GitHub repository、Cloudflare Worker、GitHub Actions 排程和 Discord webhook。
 
-GitHub Actions 每 5 分鐘執行 `monitor.py`，檢查直播狀態並更新 `state.json`。也可以在 Actions 頁面手動執行。
+Cloudflare Worker 每 10 分鐘主動觸發 GitHub Actions。GitHub Actions 也保留每 10 分鐘的原生排程作備援，並可在 Actions 頁面手動執行。GitHub 原生排程可能延遲或略過，因此 Cloudflare 是主要觸發來源。
 
 ## 必要設定
 
 - GitHub Repository Secret：`DISCORD_WEBHOOK_URL`
 - GitHub Repository Variable：`DISCORD_ROLE_ID`
+- Cloudflare Worker Secret：`GITHUB_TOKEN`
 
-不需要 Cloudflare、額外伺服器或 personal access token。
+`GITHUB_TOKEN` 使用只授權 `jordychen0512-byte/rust-douyin-live-notify` 的 fine-grained personal access token，Repository permissions 僅需 Actions **Read and write**。
+
+## 部署 Cloudflare 排程器
+
+在 `scheduler/` 目錄執行：
+
+```sh
+npx wrangler login
+npx wrangler secret put GITHUB_TOKEN
+npx wrangler deploy
+```
+
+Worker 名稱為 `rust-douyin-live-notify-scheduler`，Cron 為每 10 分鐘一次。
