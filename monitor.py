@@ -46,14 +46,54 @@ def save_state(state):
     )
 
 
-async def check_stream(streamer):
-    live = DouyinLiveStream()
-    data = await live.fetch_web_stream_data(streamer["url"])
+DOUYIN_ATTEMPTS = 3
+DOUYIN_TIMEOUT_SECONDS = 10
+MAX_CONCURRENT_CHECKS = 3
 
-    return {
-        "is_live": data.get("status") == 2,
-        "title": data.get("title") or "抖音直播",
-    }
+
+async def check_stream(streamer):
+    for attempt in range(1, DOUYIN_ATTEMPTS + 1):
+        try:
+            live = DouyinLiveStream()
+            data = await asyncio.wait_for(
+                live.fetch_web_stream_data(streamer["url"]),
+                timeout=DOUYIN_TIMEOUT_SECONDS,
+            )
+            if not isinstance(data, dict):
+                raise ValueError("抖音未回傳有效資料")
+            flag, status = data.get("is_live"), data.get("status")
+            status_known = type(status) is int and status in (2, 4)
+            if type(flag) is bool:
+                if status_known and flag != (status == 2):
+                    raise ValueError("抖音回傳互相矛盾的直播狀態")
+                is_live = flag
+            elif status_known:
+                is_live = status == 2
+            else:
+                raise ValueError("抖音未回傳可辨識的直播狀態")
+            return {
+                "is_live": is_live,
+                "title": data.get("title") or "抖音直播",
+            }
+        except Exception as error:
+            if attempt == DOUYIN_ATTEMPTS:
+                raise
+            print(f"{streamer['name']} 查詢暫時失敗（{attempt}/{DOUYIN_ATTEMPTS}）：{type(error).__name__}，稍後重試")
+            await asyncio.sleep(attempt)
+
+
+async def collect_stream_results():
+    # 只並行查詢；通知與狀態寫入仍依原本名單次序處理。
+    limit = asyncio.Semaphore(MAX_CONCURRENT_CHECKS)
+
+    async def check_one(streamer):
+        async with limit:
+            return await check_stream(streamer)
+
+    return await asyncio.gather(
+        *(check_one(streamer) for streamer in STREAMERS.values()),
+        return_exceptions=True,
+    )
 
 
 def send_discord_notification(streamer, info):
@@ -92,13 +132,14 @@ def send_discord_notification(streamer, info):
 async def main():
     state = load_state()
 
-    for streamer_id, streamer in STREAMERS.items():
+    results = await collect_stream_results()
+    for (streamer_id, streamer), info in zip(STREAMERS.items(), results):
         previous_live = state.get(streamer_id, False)
 
-        try:
-            info = await check_stream(streamer)
-        except Exception as error:
-            print(f"{streamer['name']} 檢查失敗：{error}")
+        if isinstance(info, asyncio.CancelledError):
+            raise info
+        if isinstance(info, Exception):
+            print(f"::warning::{streamer['name']} 檢查失敗，保留上次狀態：{type(info).__name__}")
             continue
 
         current_live = info["is_live"]
